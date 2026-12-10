@@ -10,8 +10,13 @@ const Products = () => {
   const [currentPage, setCurrentPage] = useState(1)
   const [totalPages, setTotalPages] = useState(1)
 
+  // Debounced search effect
   useEffect(() => {
-    fetchProducts()
+    const timer = setTimeout(() => {
+      fetchProducts()
+    }, 500) // Wait 500ms after user stops typing
+
+    return () => clearTimeout(timer)
   }, [search, currentPage])
 
   const fetchProducts = async () => {

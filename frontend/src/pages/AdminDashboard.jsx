@@ -1,5 +1,5 @@
 import { useState, useEffect } from 'react'
-import { productAPI, orderAPI } from '../services/api'
+import { productAPI, orderAPI, adminAPI } from '../services/api'
 
 const AdminDashboard = () => {
   const [view, setView] = useState('products')
@@ -42,7 +42,7 @@ const AdminDashboard = () => {
   const fetchOrders = async () => {
     setLoading(true)
     try {
-      const { data } = await orderAPI.getAll()
+      const { data } = await adminAPI.getAllOrders()
       setOrders(data)
     } catch (err) {
       console.error(err)
@@ -224,14 +224,16 @@ const AdminDashboard = () => {
     ))
 
     try {
-      await orderAPI.updateStatus(id, { orderStatus: status })
-      setMessage({ text: '✓ Order status updated!', type: 'success' })
+      // Use admin API endpoint for status updates
+      await adminAPI.updateOrderStatus(id, status)
+      setMessage({ text: '✓ Order status updated and email sent!', type: 'success' })
       fetchOrders()
       setTimeout(() => setMessage({ text: '', type: '' }), 3000)
     } catch (err) {
       // Revert if failed
       setOrders(originalOrders)
-      setMessage({ text: 'Failed to update order', type: 'error' })
+      setMessage({ text: 'Failed to update order: ' + (err.response?.data?.message || err.message), type: 'error' })
+      setTimeout(() => setMessage({ text: '', type: '' }), 5000)
     }
   }
 
