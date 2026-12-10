@@ -177,11 +177,14 @@ adminRoute.get("/orders", adminOnly, async (req, res) => {
 
 adminRoute.put("/orders/:id/status", adminOnly, async (req, res) => {
   try {
-  const VALID_STATUSES = ['PLACED', 'SHIPPED', 'DELIVERED', 'CANCELLED'];
+    const VALID_STATUSES = ['PLACED', 'SHIPPED', 'DELIVERED', 'CANCELLED'];
     const { orderStatus } = req.body;
+    
     if (!VALID_STATUSES.includes(orderStatus)) {
-        return res.status(400).json({ message: `Invalid status. Must be one of: ${VALID_STATUSES.join(', ')}` });
+      return res.status(400).json({ message: `Invalid status. Must be one of: ${VALID_STATUSES.join(', ')}` });
     }
+    
+    // First, find and update the order
     const order = await Order.findByIdAndUpdate(
       req.params.id,
       { orderStatus },
@@ -192,22 +195,65 @@ adminRoute.put("/orders/:id/status", adminOnly, async (req, res) => {
       return res.status(404).json({ message: "Order not found" });
     }
 
+    // Log order and user info for debugging
+    console.log('Order updated:', {
+      orderId: order._id,
+      status: orderStatus,
+      userId: order.userId?._id,
+      userEmail: order.userId?.email,
+      userName: order.userId?.name
+    });
+
     // Send email notification to the user
     if (order.userId && order.userId.email) {
-      console.log(`Sending order status email to: ${order.userId.email}`);
-      const emailResult = await sendOrderStatusEmail(
-        order.userId.email,
-        order.userId.name,
-        order,
-        orderStatus
-      );
-      console.log('Email result:', emailResult);
+      console.log(`📧 Sending order status email to: ${order.userId.email} for status: ${orderStatus}`);
+      
+      try {
+        const emailResult = await sendOrderStatusEmail(
+          order.userId.email,
+          order.userId.name || 'Customer',
+          order,
+          orderStatus
+        );
+        console.log('✅ Email result:', emailResult);
+        
+        if (emailResult.success) {
+          res.json({ 
+            message: "Order status updated and email sent successfully", 
+            order,
+            emailSent: true 
+          });
+        } else {
+          res.json({ 
+            message: "Order status updated but email failed", 
+            order,
+            emailSent: false,
+            emailError: emailResult.error 
+          });
+        }
+      } catch (emailError) {
+        console.error('❌ Email sending error:', emailError);
+        res.json({ 
+          message: "Order status updated but email failed", 
+          order,
+          emailSent: false,
+          emailError: emailError.message 
+        });
+      }
     } else {
-      console.log('No user email found for order, skipping email.');
+      console.log('⚠️ No user email found for order:', {
+        hasUserId: !!order.userId,
+        userId: order.userId?._id,
+        hasEmail: !!order.userId?.email
+      });
+      res.json({ 
+        message: "Order status updated (no email - user data missing)", 
+        order,
+        emailSent: false 
+      });
     }
-    
-    res.json({ message: "Order status updated and email sent", order });
   } catch (err) {
+    console.error('❌ Failed to update order status:', err);
     res.status(500).json({ message: "Failed to update order status", error: err.message });
   }
 });

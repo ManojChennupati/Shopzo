@@ -216,22 +216,59 @@ export const updateOrderStatus = async (req, res) => {
         
         if (!order) return res.status(404).json({ message: "Order not found" });
         
+        // Log for debugging
+        console.log('Order status update:', {
+            orderId: order._id,
+            status: orderStatus,
+            userId: order.userId?._id,
+            userEmail: order.userId?.email,
+            userName: order.userId?.name
+        });
+        
         // Send email notification to user
         if (order.userId && order.userId.email) {
-            console.log(`Sending email to: ${order.userId.email}`);
-            const emailResult = await sendOrderStatusEmail(
-                order.userId.email,
-                order.userId.name,
-                order,
-                orderStatus
-            );
-            console.log('Email result:', emailResult);
+            console.log(`📧 Sending status email to: ${order.userId.email} for status: ${orderStatus}`);
+            try {
+                const emailResult = await sendOrderStatusEmail(
+                    order.userId.email,
+                    order.userId.name || 'Customer',
+                    order,
+                    orderStatus
+                );
+                console.log('✅ Email result:', emailResult);
+                
+                if (emailResult.success) {
+                    res.json({ 
+                        message: "Order status updated and email sent", 
+                        order,
+                        emailSent: true 
+                    });
+                } else {
+                    res.json({ 
+                        message: "Order status updated but email failed", 
+                        order,
+                        emailSent: false,
+                        emailError: emailResult.error 
+                    });
+                }
+            } catch (emailError) {
+                console.error('❌ Email error:', emailError);
+                res.json({ 
+                    message: "Order status updated but email failed", 
+                    order,
+                    emailSent: false 
+                });
+            }
         } else {
-            console.log('No user email found, skipping email notification');
+            console.log('⚠️ No user email found, skipping email');
+            res.json({ 
+                message: "Order status updated (no email sent)", 
+                order,
+                emailSent: false 
+            });
         }
-        
-        res.json({ message: "Order status updated and email sent", order });
     } catch (err) {
+        console.error('❌ Update order status error:', err);
         res.status(500).json({ message: "Failed to update order", error: err.message });
     }
 };
