@@ -1,30 +1,55 @@
-import { createContext, useState, useEffect } from 'react'
+import { createContext, useState, useEffect, useCallback } from 'react'
+import { authAPI } from '../services/api'
 
 export const AuthContext = createContext()
 
-export const AuthProvider = ({ children }) => {
-  const [user, setUser] = useState(null)
-  const [token, setToken] = useState(localStorage.getItem('token'))
+const getStoredToken = () => {
+  const stored = localStorage.getItem('token')
+  if (!stored || stored === 'undefined' || stored === 'null') return null
+  return stored
+}
 
-  useEffect(() => {
-    if (token) {
-      const userData = JSON.parse(localStorage.getItem('user'))
-      setUser(userData)
-    }
-  }, [token])
-
-  const login = (userData, authToken) => {
-    localStorage.setItem('token', authToken)
-    localStorage.setItem('user', JSON.stringify(userData))
-    setToken(authToken)
-    setUser(userData)
+const getStoredUser = () => {
+  try {
+    const raw = localStorage.getItem('user')
+    return raw ? JSON.parse(raw) : null
+  } catch {
+    return null
   }
+}
 
-  const logout = () => {
+export const AuthProvider = ({ children }) => {
+  const [token, setToken] = useState(getStoredToken)
+  const [user, setUser] = useState(() => (getStoredToken() ? getStoredUser() : null))
+
+  const logout = useCallback(() => {
     localStorage.removeItem('token')
     localStorage.removeItem('user')
     setToken(null)
     setUser(null)
+  }, [])
+
+  useEffect(() => {
+    const handleUnauthorized = () => logout()
+    window.addEventListener('auth:unauthorized', handleUnauthorized)
+    return () => window.removeEventListener('auth:unauthorized', handleUnauthorized)
+  }, [logout])
+
+  // Validate any persisted token on initial load so stale/rotated tokens don't linger
+  useEffect(() => {
+    const initialToken = getStoredToken()
+    if (!initialToken) return
+    authAPI.getProfile().catch(() => {
+      // 401 triggers auth:unauthorized via the Axios interceptor
+    })
+  }, [])
+
+  const login = (userData, authToken) => {
+    if (!authToken) return
+    localStorage.setItem('token', authToken)
+    localStorage.setItem('user', JSON.stringify(userData))
+    setToken(authToken)
+    setUser(userData)
   }
 
   const updateUser = (updatedUserData) => {

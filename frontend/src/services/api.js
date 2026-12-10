@@ -8,11 +8,30 @@ const API = axios.create({
 
 API.interceptors.request.use((config) => {
   const token = localStorage.getItem('token')
-  if (token) {
+  if (token && token !== 'undefined' && token !== 'null') {
     config.headers.Authorization = `Bearer ${token}`
   }
   return config
 })
+
+API.interceptors.response.use(
+  (response) => response,
+  (error) => {
+    const status = error.response?.status
+    const requestUrl = error.config?.url || ''
+    const isAuthEndpoint =
+      requestUrl.includes('/auth/login') ||
+      requestUrl.includes('/auth/register') ||
+      requestUrl.includes('/auth/google')
+
+    if (status === 401 && !isAuthEndpoint && localStorage.getItem('token')) {
+      localStorage.removeItem('token')
+      localStorage.removeItem('user')
+      window.dispatchEvent(new Event('auth:unauthorized'))
+    }
+    return Promise.reject(error)
+  }
+)
 
 export const authAPI = {
   register: (data) => API.post('/auth/register', data),

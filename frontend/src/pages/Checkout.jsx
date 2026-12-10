@@ -113,7 +113,9 @@ const Checkout = () => {
       }, 2000)
     } catch (err) {
       console.error('Order Error:', err.response?.data || err.message)
-      const errorMessage = err.response?.data?.message || 'Order failed. Please try again.'
+      const errorMessage = err.response?.status === 401
+        ? 'Session expired or invalid. Please log in again.'
+        : (err.response?.data?.message || 'Order failed. Please try again.')
       toast.error(errorMessage)
       setSubmitting(false)
     }
