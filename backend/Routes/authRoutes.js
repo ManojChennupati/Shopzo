@@ -11,10 +11,8 @@ const authLimiter = rateLimit({
     message: { message: "Too many attempts, please try again later" },
     standardHeaders: true,
     legacyHeaders: false,
-    // Skip failed requests (don't count them against rate limit)
+    // Note: Trust proxy is configured globally in server.js with app.set('trust proxy', 1)
     skipFailedRequests: false,
-    // Trust proxy headers for accurate IP detection
-    trustProxy: true,
 });
 
 authRoute.post("/register", authLimiter, register);
