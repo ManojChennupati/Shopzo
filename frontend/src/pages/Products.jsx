@@ -6,23 +6,20 @@ import Icon from '../components/Icon'
 const Products = () => {
   const [products, setProducts] = useState([])
   const [search, setSearch] = useState('')
+  const [searchQuery, setSearchQuery] = useState('') // Actual query sent to API
   const [loading, setLoading] = useState(true)
   const [currentPage, setCurrentPage] = useState(1)
   const [totalPages, setTotalPages] = useState(1)
 
-  // Debounced search effect
+  // Fetch products when searchQuery or page changes
   useEffect(() => {
-    const timer = setTimeout(() => {
-      fetchProducts()
-    }, 500) // Wait 500ms after user stops typing
-
-    return () => clearTimeout(timer)
-  }, [search, currentPage])
+    fetchProducts()
+  }, [searchQuery, currentPage])
 
   const fetchProducts = async () => {
     setLoading(true)
     try {
-      const { data } = await productAPI.getAll({ search, page: currentPage, limit: 18 })
+      const { data } = await productAPI.getAll({ search: searchQuery, page: currentPage, limit: 18 })
       setProducts(data.products)
       setTotalPages(data.pages)
     } catch (err) {
@@ -30,6 +27,28 @@ const Products = () => {
     } finally {
       setLoading(false)
     }
+  }
+
+  // Handle search when Enter key is pressed
+  const handleSearch = (e) => {
+    if (e.key === 'Enter') {
+      e.preventDefault()
+      setSearchQuery(search)
+      setCurrentPage(1)
+    }
+  }
+
+  // Handle search button click
+  const handleSearchClick = () => {
+    setSearchQuery(search)
+    setCurrentPage(1)
+  }
+
+  // Clear search
+  const handleClearSearch = () => {
+    setSearch('')
+    setSearchQuery('')
+    setCurrentPage(1)
   }
 
   if (loading) {
@@ -53,21 +72,30 @@ const Products = () => {
           </span>
           <input
             type="text"
-            placeholder="Search products..."
+            placeholder="Search products... (Press Enter)"
             value={search}
-            onChange={(e) => { setSearch(e.target.value); setCurrentPage(1) }}
+            onChange={(e) => setSearch(e.target.value)}
+            onKeyDown={handleSearch}
             className="products-search-input"
             aria-label="Search products"
           />
           {search && (
             <button
-              onClick={() => { setSearch(''); setCurrentPage(1) }}
+              onClick={handleClearSearch}
               className="products-search-clear"
               aria-label="Clear search"
             >
               <Icon name="close" size={14} />
             </button>
           )}
+          <button
+            onClick={handleSearchClick}
+            className="products-search-btn"
+            aria-label="Search"
+            title="Search"
+          >
+            <Icon name="search" size={16} />
+          </button>
         </div>
       </div>
 
@@ -80,8 +108,8 @@ const Products = () => {
             </div>
             <h3 className="products-empty-title">No products found</h3>
             <p className="products-empty-text">
-              {search
-                ? `No results for "${search}". Try a different search term.`
+              {searchQuery
+                ? `No results for "${searchQuery}". Try a different search term.`
                 : 'No products available at the moment.'}
             </p>
           </div>
